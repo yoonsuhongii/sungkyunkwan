@@ -12,6 +12,28 @@ const mat = (c, o = {}) => {
 // 공유 지오메트리 (여러 캐릭터가 같이 씀 → 가볍게)
 const GEO = {};
 const geo = (k, f) => GEO[k] || (GEO[k] = f());
+// 도포 무늬 (구름·학·꽃·줄무늬) — 바탕색 위에 은은하게
+const PAT = new Map();
+export function robeMat(color, pattern) {
+  if (!pattern || pattern === 'none') return mat(color, { side: THREE.DoubleSide, roughness: 0.92 });
+  const key = color + pattern;
+  if (PAT.has(key)) return PAT.get(key);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, 512, 256);
+  const base = new THREE.Color(color); const hsl = {}; base.getHSL(hsl);
+  const ink = hsl.l > 0.6 ? 'rgba(60,50,90,0.28)' : 'rgba(255,245,220,0.42)';
+  g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 5;
+  for (let i = 0; i < 8; i++) {
+    const x = (i % 4) * 128 + (Math.floor(i / 4) % 2 ? 64 : 0) + 32, y = Math.floor(i / 4) * 128 + 60;
+    if (pattern === 'cloud') { for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(x + k * 18, y - (k === 1 ? 10 : 0), 14, Math.PI, 0); g.stroke(); } g.beginPath(); g.moveTo(x - 14, y); g.lineTo(x + 50, y); g.stroke(); }
+    else if (pattern === 'crane') { g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 25, y - 30, x + 50, y - 5); g.quadraticCurveTo(x + 25, y - 12, x, y); g.fill(); g.beginPath(); g.moveTo(x + 20, y - 8); g.lineTo(x + 30, y + 22); g.stroke(); }
+    else if (pattern === 'flower') { for (let k = 0; k < 5; k++) { const a = k * 1.2566; g.beginPath(); g.arc(x + 20 + Math.cos(a) * 12, y + Math.sin(a) * 12, 9, 0, Math.PI * 2); g.fill(); } }
+    else if (pattern === 'stripe') { g.fillRect(0, i * 32, 512, 10); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(2, 1);
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, side: THREE.DoubleSide });
+  PAT.set(key, m); return m;
+}
 // 볼터치 텍스처
 let blushTex = null;
 function blush() {
@@ -73,7 +95,12 @@ export function makeCharacter(look = {}) {
   [-0.33, 0.33].forEach((x) => { const e = add(geo('ear', () => new THREE.SphereGeometry(0.06, 16, 12)), skin, x, -0.02, 0, head); e.scale.set(0.6, 1, 0.8); });
   // 눈: 'line' = 웃는 눈(초승달), 'dot' = 반짝이는 동그란 눈
   [-0.115, 0.115].forEach((x) => {
-    if (L.eyes === 'line') {
+    if (L.eyes === 'sleepy') {
+      const e = add(geo('eyeSleepy', () => new THREE.CapsuleGeometry(0.01, 0.06, 4, 8)), dark, x, -0.005, 0.322, head); e.rotation.z = Math.PI / 2; e.castShadow = false;
+    } else if (L.eyes === 'sparkle') {
+      const e = add(geo('eyeBig', () => new THREE.SphereGeometry(0.05, 20, 14)), dark, x, 0.0, 0.305, head); e.scale.set(0.85, 1.15, 0.5);
+      [[0.016, 0.022, 0.014], [-0.012, -0.016, 0.008]].forEach(([dx, dy, r], k) => { const hl = add(geo('eyeHl' + k, () => new THREE.SphereGeometry(r, 10, 8)), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.7 }), x + dx, dy, 0.33, head); hl.castShadow = false; });
+    } else if (L.eyes === 'line') {
       const e = add(geo('eyeLine', () => new THREE.TorusGeometry(0.04, 0.011, 8, 20, Math.PI)), dark, x, 0.0, 0.322, head);
       e.rotation.z = 0; e.castShadow = false;
     } else {
@@ -81,9 +108,12 @@ export function makeCharacter(look = {}) {
       const hl = add(geo('eyeHl', () => new THREE.SphereGeometry(0.011, 10, 8)), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 }), x + 0.012, 0.018, 0.33, head); hl.castShadow = false;
     }
   });
+  if (L.brows && L.brows !== 'none') {
+    [-0.115, 0.115].forEach((x) => { const b = add(geo('brow' + L.brows, () => new THREE.CapsuleGeometry(L.brows === 'bold' ? 0.016 : 0.009, 0.06, 4, 8)), hair, x, 0.085, 0.31, head); b.rotation.z = Math.PI / 2 + (x < 0 ? -0.15 : 0.15); b.castShadow = false; });
+  }
   // 볼터치 (부드러운 그라데이션)
   const bm = new THREE.MeshBasicMaterial({ map: blush(), transparent: true, depthWrite: false });
-  [-0.19, 0.19].forEach((x) => { const c = add(geo('blush', () => new THREE.PlaneGeometry(0.13, 0.09)), bm, x, -0.08, 0.3, head); c.rotation.y = x * 1.6; c.castShadow = false; });
+  if (L.blush !== false) [-0.19, 0.19].forEach((x) => { const c = add(geo('blush', () => new THREE.PlaneGeometry(0.13, 0.09)), bm, x, -0.08, 0.3, head); c.rotation.y = x * 1.6; c.castShadow = false; });
   // 입 (작은 미소)
   const mouth = add(geo('mouth', () => new THREE.TorusGeometry(0.028, 0.008, 8, 16, Math.PI)), mat('#8a3b3b'), 0, -0.085, 0.322, head);
   mouth.rotation.z = Math.PI; mouth.castShadow = false;
@@ -93,6 +123,10 @@ export function makeCharacter(look = {}) {
   if (hs === 'short' || hs === 'long' || hs === 'ponytail') { const bang = add(geo('bang', () => new THREE.SphereGeometry(0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2)), hair, 0, 0.16, 0.18, head); bang.scale.set(1.5, 0.55, 0.9); bang.rotation.x = 0.5; }
   if (hs === 'bun') add(geo('bun', () => new THREE.SphereGeometry(0.13, 24, 16)), hair, 0, 0.34, -0.1, head);
   if (hs === 'long') { const l = add(geo('long', () => new THREE.CapsuleGeometry(0.28, 0.25, 8, 24)), hair, 0, -0.16, -0.12, head); l.scale.set(1.1, 1, 0.55); }
+  if (hs === 'braid') {
+    for (let k = 0; k < 4; k++) add(geo('braidK', () => new THREE.SphereGeometry(0.07, 14, 10)), hair, 0, -0.12 - k * 0.11, -0.33 - k * 0.02, head);
+    const rb = add(geo('daenggi', () => new THREE.BoxGeometry(0.12, 0.14, 0.02)), mat('#c92a2a'), 0, -0.58, -0.4, head); void rb;
+  }
   if (hs === 'ponytail') { const t = add(geo('pony', () => new THREE.CapsuleGeometry(0.075, 0.22, 8, 16)), hair, 0, -0.04, -0.37, head); t.rotation.x = 0.5; }
   if (hs === 'perm') for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2; add(geo('curl', () => new THREE.SphereGeometry(0.1, 16, 12)), hair, Math.cos(a) * 0.27, 0.17 + Math.sin(i * 1.7) * 0.05, Math.sin(a) * 0.23 - 0.05, head); }
   if (hs === 'spiky') for (let i = 0; i < 7; i++) { const c = add(geo('spike', () => new THREE.ConeGeometry(0.07, 0.18, 12)), hair, (i - 3) * 0.08, 0.33, -0.02, head); c.rotation.z = (i - 3) * 0.15; }
@@ -130,11 +164,35 @@ export function makeCharacter(look = {}) {
       [-1, 1].forEach((s) => { const f = add(geo('yugeonF', () => new THREE.BoxGeometry(0.16, 0.2, 0.03)), ym, s * 0.09, 0.12, -0.36, head); f.rotation.z = s * 0.15; });
       break;
     }
+    // 비녀: 쪽진 머리에 꽂는 장신구
+    case 'binyeo': {
+      add(geo('bunB', () => new THREE.SphereGeometry(0.12, 20, 14)), hair, 0, -0.05, -0.33, head);
+      const pin = add(geo('binyeo', () => new THREE.CylinderGeometry(0.012, 0.012, 0.42, 8)), mat('#e8c46a', { metalness: 0.6, roughness: 0.3 }), 0, -0.05, -0.36, head); pin.rotation.z = Math.PI / 2;
+      add(geo('binyeoTip', () => new THREE.SphereGeometry(0.03, 10, 8)), mat('#3aa37a', { roughness: 0.3 }), 0.21, -0.05, -0.36, head);
+      break;
+    }
+    // 복건: 뒤로 천이 늘어지는 검은 두건
+    case 'bokgeon': {
+      const bm2 = mat('#1d1b22', { roughness: 0.85 });
+      const cap = add(geo('bokgeon', () => new THREE.SphereGeometry(0.38, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2.1)), bm2, 0, 0.03, -0.02, head); cap.scale.set(1.02, 1.05, 1.04);
+      const tail = add(geo('bokTail', () => new THREE.BoxGeometry(0.3, 0.45, 0.02)), bm2, 0, -0.18, -0.36, head); tail.rotation.x = 0.15;
+      break;
+    }
     default: break;
   }
+  // 손에 드는 소품 (오른손)
+  const hand = parts.arms[1];
+  if (L.item === 'fan') { const f = add(geo('fan', () => new THREE.CircleGeometry(0.17, 20, 0, Math.PI)), mat('#fff4dc', { side: THREE.DoubleSide }), 0.05, -0.4, 0.06, hand); f.rotation.set(0, 0, Math.PI / 2); add(geo('fanStick', () => new THREE.CylinderGeometry(0.008, 0.008, 0.18, 6)), mat('#6b4a2e'), 0.04, -0.33, 0.06, hand); }
+  if (L.item === 'book') { const b = add(geo('itemBook', () => new THREE.BoxGeometry(0.16, 0.2, 0.04)), mat('#2f4a6e'), 0.05, -0.34, 0.07, hand); b.rotation.y = 0.3; }
+  if (L.item === 'brush') { const b = add(geo('brushS', () => new THREE.CylinderGeometry(0.01, 0.01, 0.22, 8)), mat('#6b4a2e'), 0.05, -0.3, 0.06, hand); b.rotation.x = 0.4; add(geo('brushT', () => new THREE.ConeGeometry(0.018, 0.05, 8)), dark, 0.05, -0.41, 0.1, hand).rotation.x = Math.PI + 0.4; }
   // 도포: 발목까지 내려오는 긴 옷 + 허리끈(세조대)
   if (L.robe) {
-    add(geo('robe', () => new THREE.CylinderGeometry(0.2, 0.34, 0.62, 32, 1, true)), mat(L.outfit, { side: THREE.DoubleSide, roughness: 0.92 }), 0, 0.36, 0, g);
+    add(geo('robe', () => new THREE.CylinderGeometry(0.2, 0.34, 0.62, 32, 1, true)), robeMat(L.outfit, L.pattern), 0, 0.36, 0, g);
+    if (L.item === 'norigae') { // 노리개: 허리끈에 매다는 장신구
+      add(geo('norigaeK', () => new THREE.TorusGeometry(0.03, 0.01, 6, 12)), mat('#e8c46a', { metalness: 0.5, roughness: 0.3 }), -0.12, 0.6, 0.19, g);
+      add(geo('norigaeJ', () => new THREE.SphereGeometry(0.035, 12, 10)), mat('#3aa37a', { roughness: 0.3 }), -0.12, 0.54, 0.2, g);
+      add(geo('norigaeT', () => new THREE.CylinderGeometry(0.004, 0.025, 0.14, 8)), mat('#c92a2a'), -0.12, 0.44, 0.2, g);
+    }
     const belt = add(geo('belt', () => new THREE.TorusGeometry(0.205, 0.018, 8, 32)), mat(L.belt || '#c92a2a'), 0, 0.66, 0, g); belt.rotation.x = Math.PI / 2;
     add(geo('beltTail', () => new THREE.CapsuleGeometry(0.014, 0.28, 4, 8)), mat(L.belt || '#c92a2a'), 0.08, 0.5, 0.2, g);
   }

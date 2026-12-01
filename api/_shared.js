@@ -50,3 +50,14 @@ export function readBody(req) {
   }
   return b;
 }
+
+// VIVERSE 등 다른 도메인에서 부를 수 있게 CORS 허용 (true면 OPTIONS 요청 처리 완료)
+const ALLOW = /^https:\/\/([a-z0-9-]+\.)*(viverse\.com|vive\.com|vercel\.app)$|^http:\/\/localhost(:\d+)?$/;
+export function cors(req, res) {
+  const o = req.headers.origin || '';
+  if (ALLOW.test(o)) { res.setHeader('Access-Control-Allow-Origin', o); res.setHeader('Vary', 'Origin'); }
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') { res.status(204).end(); return true; }
+  return false;
+}

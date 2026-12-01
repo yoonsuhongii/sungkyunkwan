@@ -11,6 +11,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { buildWorld, realTheme, softDot, SEATS, FLOOR_Y, SPAWN, TIMES, SEASONS, TEA_SEATS, BEDS, PAVILION, LIBRARY } from './scene.js';
 import { ROBES, HUNJANG_LOOK, scholarName } from './character.js';
 import { Player, Avatar, createInput } from './player.js';
+import { createCustomizer, toLook, AVATAR_DEFAULT } from './avatar.js';
 import { connect, botScholars, botLine, bellPhase, kst, ONLINE_CAPABLE } from './net.js';
 import { hunjang, cleanChat, makeTheme, npcReply } from './ai.js';
 import { startAudio, setAmbience, tickAmbience, bell as bellSound, strike, pop, toggleSound, setVolume, VOL, scheduleAlarm, thunder } from './audio.js';
@@ -74,7 +75,7 @@ const me = {
   id: Math.random().toString(36).slice(2, 10), joinedAt: Date.now(),
   name: mem.name || scholarName(), robe: mem.robe || ROBES[2], hat: mem.hat || 'yugeon',
   seat: null, tea: null, bed: null, drink: '', wakeAt: 0, state: 'walk', goal: '', startAt: 0, endAt: 0, mins: 0, sync: false,
-  get look() { return { skin: mem.skin || '#f2c9a0', hair: '#2b1d14', hairStyle: this.hat === 'none' ? 'bun' : 'short', outfit: this.robe, robe: true, belt: this.robe === '#c92a2a' ? '#1c3d6e' : '#c92a2a', accessory: this.hat, accessoryColor: '#1d1b22' }; },
+  get look() { return toLook(mem.avatar || AVATAR_DEFAULT); },
   get done() { return todayLog().filter((s) => s.full).length; },
   public() {
     const p = player ? player.pos : SPAWN;
@@ -86,8 +87,9 @@ let player = null, input = null, net = null, entered = false;
 // ---------------- 입학 화면 ----------------
 $('my-name').value = me.name;
 $('reroll').onclick = () => { me.name = scholarName(); $('my-name').value = me.name; };
-ROBES.forEach((c) => { const b = document.createElement('button'); b.style.background = c; b.title = c; if (c === me.robe) b.className = 'on'; b.onclick = () => { me.robe = c; [...$('robes').children].forEach((x) => x.classList.toggle('on', x === b)); }; $('robes').appendChild(b); });
-[...$('hats').children].forEach((b) => { b.classList.toggle('on', b.dataset.v === me.hat); b.onclick = () => { me.hat = b.dataset.v; [...$('hats').children].forEach((x) => x.classList.toggle('on', x === b)); }; });
+// 아바타 꾸미기 (입학 화면에서 바로)
+if (!mem.avatar) mem.avatar = { ...AVATAR_DEFAULT, outfit: mem.robe || AVATAR_DEFAULT.outfit, accessory: mem.hat || AVATAR_DEFAULT.accessory };
+const custom = createCustomizer($('avatar-root'), mem.avatar, (l) => { mem.avatar = l; });
 if (mem.visits) document.querySelector('#intro .kicker').textContent = `다시 오셨네요 · ${mem.visits + 1}번째 등교`;
 $('enter').onclick = enter;
 $('my-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') enter(); });
@@ -95,7 +97,7 @@ $('my-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') enter()
 function enter() {
   if (entered) return; entered = true;
   me.name = cleanChat($('my-name').value || me.name, 12) || scholarName();
-  Object.assign(mem, { name: me.name, robe: me.robe, hat: me.hat, visits: (mem.visits || 0) + 1 }); saveMem();
+  Object.assign(mem, { name: me.name, avatar: custom.look, visits: (mem.visits || 0) + 1 }); saveMem();
   startAudio();
   $('intro').classList.add('hidden');
   ['hud', 'topright', 'hint'].forEach((k) => $(k).classList.remove('hidden'));
@@ -116,7 +118,7 @@ function enter() {
 }
 function onStatus(s) {
   const el = $('status');
-  if (!ONLINE_CAPABLE) { el.textContent = '🌙 혼자 미리보기 · NPC 유생과 함께'; return; }
+  if (!ONLINE_CAPABLE) { el.textContent = import.meta.env.VITE_OFFLINE_AI === '1' ? '🏮 VIVERSE 월드 · NPC 유생과 함께' : '🌙 혼자 미리보기 · NPC 유생과 함께'; return; }
   if (s.error) { el.textContent = s.retrying ? '🔄 다시 연결하는 중…' : '⚠️ 연결 끊김 · 새로고침해 주세요'; el.title = s.error; return; }
   el.textContent = s.online ? `🟢 ${s.room}번 서원 · 접속 ${s.count || 1}명` : '연결 중…';
 }
@@ -602,6 +604,14 @@ async function drawJournal(day = today(), comment) {
   if (!comment && list.length) { mem.comments = mem.comments || {}; const c = mem.comments[day] || (await hunjang({ kind: 'journal', sessions: list })).text; if (day !== today()) { mem.comments[day] = c; saveMem(); } drawJournal(day, c); }
 }
 function wrapText(g, text, x, y, maxW, lh) { let line = ''; for (const ch of text) { if (g.measureText(line + ch).width > maxW) { g.fillText(line, x, y); y += lh; line = ch; } else line += ch; } g.fillText(line, x, y); }
+
+// ---------------- 아바타 다시 꾸미기 ----------------
+$('avatar-btn').onclick = () => { $('avatar-slot').appendChild($('avatar-root')); custom.set(mem.avatar); modal('avatar-modal', true); };
+$('avatar-save').onclick = () => {
+  mem.avatar = custom.look; saveMem();
+  player.setLook(me.look); pop(); net?.update(); modal('avatar-modal', false);
+  toast('👘 새 옷으로 갈아입었어요');
+};
 
 // ---------------- 설정 ----------------
 $('settings-btn').onclick = () => modal('settings-modal', true);

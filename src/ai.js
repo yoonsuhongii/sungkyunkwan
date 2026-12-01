@@ -1,12 +1,15 @@
 // GPT 호출 (Vercel /api) + 오프라인 대체 (키가 없거나 미리보기에서도 동작)
+// VIVERSE 버전처럼 서버(API)가 없는 곳에 올릴 땐 VITE_OFFLINE_AI=1 로 빌드 → GPT 호출 없이 바로 준비된 대사·키워드로 동작
+const OFFLINE_AI = import.meta.env.VITE_OFFLINE_AI === '1';
 let calls = 0;
 const MAX_CALLS = 60;
 async function post(path, body, ms = 15000) {
+  if (OFFLINE_AI) throw new Error('offline');
   if (calls >= MAX_CALLS) throw new Error('limit');
   calls++;
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
   try {
-    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
+    const r = await fetch((import.meta.env.VITE_API_BASE || '') + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
     if (!r.ok) throw new Error(String(r.status));
     return await r.json();
   } finally { clearTimeout(t); }

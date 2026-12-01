@@ -22,12 +22,7 @@
       <label class="field">이름
         <div class="row"><input id="my-name" maxlength="12" autocomplete="off" /><button id="reroll" class="ghost small" title="다른 이름">🎲</button></div>
       </label>
-      <div class="field">도포 색<div id="robes" class="swatches"></div></div>
-      <div class="field">머리
-        <div id="hats" class="seg">
-          <button data-v="yugeon" class="on">유건</button><button data-v="gat">갓</button><button data-v="none">맨머리</button>
-        </div>
-      </div>
+      <div class="field">나의 유생 꾸미기 <span class="tiny muted">(드래그해서 돌려보기)</span><div id="avatar-root" class="avatar"></div></div>
       <button id="enter" class="primary">입학하기</button>
       <p class="tiny muted">공부 기록은 이 기기에만 저장돼요. 다른 사람에게는 이름·옷·목표·남은 시간만 보여요.</p>
     </div>
@@ -42,6 +37,7 @@
   </div>
   <div id="topright" class="hidden">
     <button id="snd" class="round" title="소리">🔊</button>
+    <button id="avatar-btn" class="round" title="아바타 꾸미기">👘</button>
     <button id="season-btn" class="round" title="계절·날씨 바꾸기">🍂</button>
     <button id="journal-btn" class="round" title="일과 두루마리">📜</button>
     <button id="settings-btn" class="round" title="설정">⚙️</button>
@@ -172,6 +168,15 @@
       <div class="dock-h"><b class="serif">존경각 · 지난 두루마리</b><button id="lib-close" class="ghost small">닫기</button></div>
       <p id="lib-sum" class="muted tiny"></p>
       <div id="lib-list" class="lib-list"></div>
+    </div>
+  </div>
+
+  <!-- 아바타 꾸미기 (게임 중) -->
+  <div id="avatar-modal" class="overlay hidden">
+    <div class="card modal wide">
+      <div class="dock-h"><b class="serif">아바타 꾸미기</b><button class="ghost small x">닫기</button></div>
+      <div id="avatar-slot"></div>
+      <div class="row end"><button id="avatar-save" class="primary">이렇게 입기</button></div>
     </div>
   </div>
 

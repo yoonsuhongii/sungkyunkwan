@@ -1,5 +1,5 @@
 // 프롬프트 → 성균관의 계절·시간·날씨
-import { chat, rateLimited, readBody } from './_shared.js';
+import { chat, rateLimited, readBody, cors } from './_shared.js';
 
 const SYSTEM = `너는 2030년 "온라인 성균관" 월드모델의 하늘과 날씨를 맡은 무대감독이다.
 사용자가 원하는 풍경을 한 줄로 말하면, 그 말이 "그대로" 화면에 보이도록 서원 마당의 계절·시간·날씨·효과를 JSON으로만 답한다.
@@ -15,6 +15,7 @@ const SYSTEM = `너는 2030년 "온라인 성균관" 월드모델의 하늘과 �
 - 위험·혐오 요청이면 "맑은 가을 낮"으로 답한다. JSON 외 텍스트 금지.`;
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   if (rateLimited(req, 8)) return res.status(429).json({ error: 'too many requests' });
   try {

@@ -1,5 +1,5 @@
 // 훈장님 AI — 공부 시작·마침·질문·하루 정리에 한마디
-import { chat, rateLimited, readBody } from './_shared.js';
+import { chat, rateLimited, readBody, cors } from './_shared.js';
 
 const SYSTEM = `너는 2030년 "온라인 성균관"의 훈장님이다. 2030 청년들이 명륜당 마루에 모여 각자 공부한다.
 말투: 다정하지만 단호한 옛 선비 말투("~하거라", "~하게", "~느니라", "허허"). 어려운 한자어·고사성어 남발 금지, 요즘 말로 알아듣기 쉽게.
@@ -12,6 +12,7 @@ const SYSTEM = `너는 2030년 "온라인 성균관"의 훈장님이다. 2030 �
 JSON으로만 답: {"text":"훈장님 말","crisis":false}`;
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   if (rateLimited(req, 20)) return res.status(429).json({ error: 'too many requests' });
   try {

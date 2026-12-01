@@ -1,5 +1,5 @@
 // NPC 유생 — 쉬는 시간에 말을 걸면 동료처럼 짧게 대답
-import { chat, rateLimited, readBody } from './_shared.js';
+import { chat, rateLimited, readBody, cors } from './_shared.js';
 
 const SYSTEM = `너는 2030년 "온라인 성균관"에서 같이 공부하는 유생(20대 대학생·취준생)이다.
 이름과 지금 하는 공부가 주어진다. 마당·정자·명륜당에서 다른 유생이 말을 걸면 동료처럼 대답한다.
@@ -10,6 +10,7 @@ const SYSTEM = `너는 2030년 "온라인 성균관"에서 같이 공부하는 �
 JSON으로만: {"text":"대답"}`;
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   if (rateLimited(req, 20)) return res.status(429).json({ error: 'too many requests' });
   try {
