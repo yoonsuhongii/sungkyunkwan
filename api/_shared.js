@@ -31,12 +31,16 @@ async function claudeChat(messages, { maxTokens = 500, json = false } = {}) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, system, messages: msgs }), // 최신 Claude 모델은 temperature를 받지 않음
+    body: JSON.stringify({ model: MODEL, max_tokens: maxTokens + 1200, system, messages: msgs }), // 한글은 토큰을 많이 써서 넉넉히 (잘리면 JSON이 깨짐) // 최신 Claude 모델은 temperature를 받지 않음
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`${r.status} ${data?.error?.message || 'Claude API 오류'}`);
   let text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
-  if (json) { const m = text.match(/\{[\s\S]*\}/); if (m) text = m[0]; }
+  if (json) {
+    const m = text.match(/\{[\s\S]*\}/);
+    if (m) text = m[0];
+    else console.warn('Claude JSON 응답이 비었거나 잘림', data.stop_reason, text.slice(0, 200));
+  }
   return text;
 }
 
