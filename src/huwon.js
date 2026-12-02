@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { MASK } from './huwon-mask.js';
 
+// 후원(AI 월드모델 정원) 사용 여부 — 제출본에서는 끔 (true로 바꾸고 public/huwon.spz 를 넣으면 다시 켜짐)
+export const HUWON_ON = false;
 export const HUWON = { x: 0, z: -400, s: 2.2 }; // 놓을 위치 · 크기 배율
 export const HUWON_GATE = { x: -15, z: -19.1 }; // 성균관 쪽 협문 앞
 // 스플랫 원래 좌표 → 바닥이 수평이 되게 돌리는 행렬 (바닥 점들로 평면을 맞춰 구함)
