@@ -16,7 +16,7 @@ export async function chat(messages, opts = {}) {
   return USE_CLAUDE ? claudeChat(messages, opts) : openaiChat(messages, opts);
 }
 
-async function claudeChat(messages, { maxTokens = 500, temperature = 0.9, json = false } = {}) {
+async function claudeChat(messages, { maxTokens = 500, json = false } = {}) {
   let system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
   if (json) system += '\n\n반드시 JSON 객체 하나만 출력하세요. 설명이나 코드블록 없이 { 로 시작해 } 로 끝나야 합니다.';
   // Claude는 user/assistant가 번갈아 와야 하고 user로 시작해야 함 → 같은 역할은 합침
@@ -31,7 +31,7 @@ async function claudeChat(messages, { maxTokens = 500, temperature = 0.9, json =
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, temperature: Math.min(1, temperature), system, messages: msgs }),
+    body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, system, messages: msgs }), // 최신 Claude 모델은 temperature를 받지 않음
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`${r.status} ${data?.error?.message || 'Claude API 오류'}`);
