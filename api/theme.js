@@ -1,7 +1,7 @@
 // 프롬프트 → 성균관의 계절·시간·날씨
 import { chat, rateLimited, readBody, cors } from './_shared.js';
 
-const SYSTEM = `너는 2030년 "온라인 성균관" 월드모델의 하늘과 날씨를 맡은 무대감독이다.
+const SYSTEM = `너는 2030년 "유생마루"(성균관을 닮은 온라인 서원) 월드모델의 하늘과 날씨를 맡은 무대감독이다.
 사용자가 원하는 풍경을 한 줄로 말하면, 그 말이 "그대로" 화면에 보이도록 서원 마당의 계절·시간·날씨·효과를 JSON으로만 답한다.
 {"title":"풍경 이름(12자 이내, 한글)","season":"spring|summer|autumn|winter","time":"dawn|day|sunset|night",
 "weather":"clear|cloudy|rain|storm|snow|blizzard|fog|petals|leaves",

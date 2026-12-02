@@ -48,7 +48,7 @@ export function connect(me, { onPeers, onStatus, onSay, onTheme, onLantern }) {
       .on('broadcast', { event: 'theme' }, ({ payload }) => onTheme?.(payload, payload.by))
       .on('broadcast', { event: 'lantern' }, ({ payload }) => onLantern?.(payload))
       .subscribe(async (status, err) => {
-        console.info('[온라인 성균관]', status, err?.message || '');
+        console.info('[유생마루]', status, err?.message || '');
         if (status === 'SUBSCRIBED') { retry = 0; lastTrack = Date.now(); lastKey = ''; await channel.track({ ...me.public(), online_at: me.joinedAt }); onStatus({ online: true, room: n, count: 1 }); }
         else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           onStatus({ online: false, room: n, retrying: alive, error: `${status}${err?.message ? ' · ' + err.message : ''}` });

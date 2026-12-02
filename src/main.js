@@ -1,4 +1,4 @@
-// 온라인 성균관 2030 — 월드모델 파일럿
+// 유생마루 — 월드모델 파일럿
 // 공간(명륜당·은행나무 마당) · 에이전트(나·다른 유생·NPC 유생·훈장님 AI) · 이벤트(향 타이머·정각 종·등불·계절 프롬프트)
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -271,8 +271,8 @@ function finishIncense() {
   showDock('done-card');
   hunjang({ kind: 'done', goal: me.goal, mins: me.mins, count: me.done }).then((r) => { $('done-say').textContent = r.text; hjSay(r.text, 8000); });
   hjComeTo(me.seat, 9000);
-  document.title = '🏮 향이 다 탔어요 · 온라인 성균관';
-  try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification('온라인 성균관', { body: `향이 다 탔어요 · ${me.goal}` }); } catch { /* 무시 */ }
+  document.title = '🏮 향이 다 탔어요 · 유생마루';
+  try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification('유생마루', { body: `향이 다 탔어요 · ${me.goal}` }); } catch { /* 무시 */ }
 }
 $('start').onclick = startIncense;
 $('goal').addEventListener('keydown', (e) => { if (e.key === 'Enter') startIncense(); });
@@ -343,8 +343,8 @@ function tickNap() {
   if (left > 0) { $('sleep-time').textContent = fmt(left); document.title = `💤 ${fmt(left)} · 낮잠 중`; return; }
   if (!$('sleep').classList.contains('ringing')) {
     $('sleep').classList.add('ringing'); $('sleep-title').textContent = '⏰ 일어날 시간이에요!'; $('sleep-time').textContent = '00:00';
-    document.title = '⏰ 일어날 시간 · 온라인 성균관';
-    try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification('온라인 성균관', { body: '⏰ 낮잠 끝! 일어날 시간이에요' }); } catch { /* 무시 */ }
+    document.title = '⏰ 일어날 시간 · 유생마루';
+    try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification('유생마루', { body: '⏰ 낮잠 끝! 일어날 시간이에요' }); } catch { /* 무시 */ }
   }
 }
 function wake() {
@@ -352,7 +352,7 @@ function wake() {
   const slept = me.state === 'nap' ? Math.round((Date.now() - (me.wakeAt - me.napMins * 60000)) / 60000) : 0;
   me.bed = null; me.wakeAt = 0; me.state = 'walk';
   player.stand(); $('sleep').classList.add('hidden');
-  document.title = '온라인 성균관 2030';
+  document.title = '유생마루';
   net?.update();
   if (slept >= 1) toast(`☀️ ${slept}분 푹 쉬었어요 · 기지개 한번 켜고 다시 시작해요`);
 }
@@ -465,7 +465,7 @@ function tickBell() {
 // ---------------- 내 타이머 표시 ----------------
 function tickMyTimer() {
   if (me.state === 'nap') return;
-  if (me.state !== 'study') { if (!/^(🏮|⏰)/.test(document.title)) document.title = '온라인 성균관 2030'; return; }
+  if (me.state !== 'study') { if (!/^(🏮|⏰)/.test(document.title)) document.title = '유생마루'; return; }
   const left = (me.endAt - Date.now()) / 1000;
   if (left <= 0) { finishIncense(); return; }
   $('f-time').textContent = fmt(left);

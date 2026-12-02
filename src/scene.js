@@ -1,4 +1,4 @@
-// 온라인 성균관 — 공간(월드) 빌더
+// 유생마루 — 공간(월드) 빌더
 // 명륜당(공부 마루) · 은행나무 마당 · 동재/서재 · 담장과 정문 · 종각 · 등불 줄 · 계절/시간/날씨
 import * as THREE from 'three';
 import { inHuwonArea, huwonWalkable, HUWON_GATE, HUWON_ON } from './huwon.js';
