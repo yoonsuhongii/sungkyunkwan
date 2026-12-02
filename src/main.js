@@ -8,7 +8,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { loadHuwon, HUWON_SPAWN, HUWON_GATE } from './huwon.js';
+import { loadHuwon, HUWON_SPAWN, HUWON_GATE, HUWON_ON } from './huwon.js';
 import { buildWorld, realTheme, softDot, SEATS, FLOOR_Y, SPAWN, TIMES, SEASONS, TEA_SEATS, BEDS, PAVILION, LIBRARY } from './scene.js';
 import { ROBES, HUNJANG_LOOK, scholarName } from './character.js';
 import { Player, Avatar, createInput } from './player.js';
@@ -629,7 +629,7 @@ function tickAction() {
   let kind = null, label = '';
   if (inHuwon) {
     if (Math.hypot(player.pos.x - HUWON_SPAWN.x, player.pos.z - HUWON_SPAWN.z) < 3) { kind = 'back'; label = '🏯 성균관으로 돌아가기 (E)'; }
-  } else if (!player.seat && !player.bed && Math.hypot(player.pos.x - HUWON_GATE.x, player.pos.z - HUWON_GATE.z) < 2.2) { kind = 'huwon'; label = '🌳 후원으로 · AI가 만든 정원 (E)'; }
+  } else if (HUWON_ON && !player.seat && !player.bed && Math.hypot(player.pos.x - HUWON_GATE.x, player.pos.z - HUWON_GATE.z) < 2.2) { kind = 'huwon'; label = '🌳 후원으로 · AI가 만든 정원 (E)'; }
   else if (!player.seat && !player.bed) {
     const s = nearestFreeSeat();
     const dh = Math.hypot(player.pos.x - hj.group.position.x, player.pos.z - hj.group.position.z);

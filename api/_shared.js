@@ -1,17 +1,47 @@
 import OpenAI from 'openai';
 
-// 기본: gpt-6-luna (2026 경량 모델). Vercel 환경변수 OPENAI_MODEL 로 바꿀 수 있음
-export const MODEL = process.env.OPENAI_MODEL || 'gpt-6-luna';
+// AI 제공자: ANTHROPIC_API_KEY 가 있으면 Claude, 없으면 OpenAI
+const USE_CLAUDE = !!process.env.ANTHROPIC_API_KEY;
+export const MODEL = USE_CLAUDE ? (process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5') : (process.env.OPENAI_MODEL || 'gpt-6-luna');
 
 let client = null;
 export function getClient() {
-  if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY 환경변수가 없습니다');
+  if (!process.env.OPENAI_API_KEY) throw new Error('ANTHROPIC_API_KEY 또는 OPENAI_API_KEY 환경변수가 없습니다');
   if (!client) client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
   return client;
 }
 
-/** 모델 종류에 맞춰 파라미터를 바꿔 호출 (구형 gpt-4o 계열 / 추론형 신형 모델 모두 지원) */
-export async function chat(messages, { maxTokens = 500, temperature = 0.9, json = false } = {}) {
+/** 공통 호출: messages = [{role:'system'|'user'|'assistant', content}] → 답변 문자열 */
+export async function chat(messages, opts = {}) {
+  return USE_CLAUDE ? claudeChat(messages, opts) : openaiChat(messages, opts);
+}
+
+async function claudeChat(messages, { maxTokens = 500, temperature = 0.9, json = false } = {}) {
+  let system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
+  if (json) system += '\n\n반드시 JSON 객체 하나만 출력하세요. 설명이나 코드블록 없이 { 로 시작해 } 로 끝나야 합니다.';
+  // Claude는 user/assistant가 번갈아 와야 하고 user로 시작해야 함 → 같은 역할은 합침
+  const msgs = [];
+  for (const m of messages) {
+    if (m.role === 'system') continue;
+    const role = m.role === 'assistant' ? 'assistant' : 'user';
+    if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += '\n' + m.content;
+    else msgs.push({ role, content: String(m.content) });
+  }
+  if (!msgs.length || msgs[0].role !== 'user') msgs.unshift({ role: 'user', content: '(시작)' });
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, temperature: Math.min(1, temperature), system, messages: msgs }),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`${r.status} ${data?.error?.message || 'Claude API 오류'}`);
+  let text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
+  if (json) { const m = text.match(/\{[\s\S]*\}/); if (m) text = m[0]; }
+  return text;
+}
+
+/** OpenAI: 모델 종류에 맞춰 파라미터를 바꿔 호출 (구형 gpt-4o 계열 / 추론형 신형 모델 모두 지원) */
+async function openaiChat(messages, { maxTokens = 500, temperature = 0.9, json = false } = {}) {
   const legacy = /^gpt-4/.test(MODEL);
   const params = { model: MODEL, messages };
   if (legacy) { params.max_tokens = maxTokens; params.temperature = temperature; }
@@ -21,7 +51,6 @@ export async function chat(messages, { maxTokens = 500, temperature = 0.9, json 
     const c = await getClient().chat.completions.create(params);
     return (c.choices[0].message.content || '').trim();
   } catch (e) {
-    // 파라미터를 지원하지 않는 모델이면 최소 파라미터로 한 번 더
     if (e?.status === 400) {
       const c = await getClient().chat.completions.create({ model: MODEL, messages, ...(json ? { response_format: { type: 'json_object' } } : {}) });
       return (c.choices[0].message.content || '').trim();

@@ -1,7 +1,7 @@
 // 온라인 성균관 — 공간(월드) 빌더
 // 명륜당(공부 마루) · 은행나무 마당 · 동재/서재 · 담장과 정문 · 종각 · 등불 줄 · 계절/시간/날씨
 import * as THREE from 'three';
-import { inHuwonArea, huwonWalkable, HUWON_GATE } from './huwon.js';
+import { inHuwonArea, huwonWalkable, HUWON_GATE, HUWON_ON } from './huwon.js';
 import { buildFx } from './fx.js';
 
 // ---------------- 배치 상수 ----------------
@@ -505,7 +505,7 @@ export function buildWorld(scene, { high = true } = {}) {
     sign.position.set(0, 2.75, 0.2); g.add(sign);
   }
 
-  { // 후원으로 가는 협문 (명륜당 뒤 서쪽) — 들어가면 AI 월드모델이 만든 정원
+  if (HUWON_ON) { // 후원으로 가는 협문 (명륜당 뒤 서쪽) — 들어가면 AI 월드모델이 만든 정원
     const g = new THREE.Group(); g.position.set(HUWON_GATE.x, 0, -19.95); scene.add(g);
     [-1.1, 1.1].forEach((x) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.5, 12), m.pillar); p.position.set(x, 1.25, 0); p.castShadow = true; g.add(p); COLLIDERS.push({ x: HUWON_GATE.x + x, z: -19.7, r: 0.25 }); });
     const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.22, 0.24), m.beam); lintel.position.y = 2.5; g.add(lintel);
