@@ -8,6 +8,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { loadHuwon, HUWON_SPAWN, HUWON_GATE } from './huwon.js';
 import { buildWorld, realTheme, softDot, SEATS, FLOOR_Y, SPAWN, TIMES, SEASONS, TEA_SEATS, BEDS, PAVILION, LIBRARY } from './scene.js';
 import { ROBES, HUNJANG_LOOK, scholarName } from './character.js';
 import { Player, Avatar, createInput } from './player.js';
@@ -36,6 +37,7 @@ scene.environmentIntensity = 0.25;
 const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 1400);
 camera.position.set(0, 7, 24);
 const world = buildWorld(scene, { high: HIGH });
+const WORLD_OBJS = scene.children.filter((o) => !o.isLight); // 성균관 쪽 물체 (후원에 있을 땐 숨김)
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 if (HIGH) {
@@ -625,7 +627,10 @@ let actionKind = null;
 function tickAction() {
   if (!player) return;
   let kind = null, label = '';
-  if (!player.seat && !player.bed) {
+  if (inHuwon) {
+    if (Math.hypot(player.pos.x - HUWON_SPAWN.x, player.pos.z - HUWON_SPAWN.z) < 3) { kind = 'back'; label = '🏯 성균관으로 돌아가기 (E)'; }
+  } else if (!player.seat && !player.bed && Math.hypot(player.pos.x - HUWON_GATE.x, player.pos.z - HUWON_GATE.z) < 2.2) { kind = 'huwon'; label = '🌳 후원으로 · AI가 만든 정원 (E)'; }
+  else if (!player.seat && !player.bed) {
     const s = nearestFreeSeat();
     const dh = Math.hypot(player.pos.x - hj.group.position.x, player.pos.z - hj.group.position.z);
     const dp = Math.hypot(player.pos.x - PAVILION.x, player.pos.z - PAVILION.z);
@@ -644,6 +649,41 @@ function doAction() {
   else if (actionKind === 'tea') openTea();
   else if (actionKind === 'library') openLibrary();
   else if (actionKind === 'nap') { const b = nearBedRoom(); if (b) openNap(b); }
+  else if (actionKind === 'huwon') enterHuwon();
+  else if (actionKind === 'back') leaveHuwon();
+}
+
+// ---------------- 후원 (AI 월드모델이 만든 정원) ----------------
+let inHuwon = false, huwonBusy = false;
+function fade(on) { $('fade').classList.toggle('on', on); return new Promise((r) => setTimeout(r, 450)); }
+function setHuwonView(on) {
+  inHuwon = on;
+  WORLD_OBJS.forEach((o) => { if (o.userData.__vis === undefined) o.userData.__vis = o.visible; o.visible = on ? false : o.userData.__vis; });
+  hj.group.visible = !on;
+  renderer.toneMapping = on ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+  scene.background = on ? new THREE.Color('#dde5ea') : null;
+  document.body.classList.toggle('huwon', on);
+}
+async function enterHuwon() {
+  if (huwonBusy || inHuwon) return; huwonBusy = true;
+  toast('🌳 AI가 만든 후원을 불러오는 중… (처음 한 번만 조금 걸려요)', 8000);
+  await fade(true);
+  try { await loadHuwon(scene, renderer); }
+  catch (e) { console.warn(e); toast('후원을 불러오지 못했어요 · 잠시 뒤 다시 와 주세요'); await fade(false); huwonBusy = false; return; }
+  setHuwonView(true);
+  player.pos.set(HUWON_SPAWN.x, 0, HUWON_SPAWN.z); player.yaw = 0; player.facing = Math.PI; player.dist = 3.2; player.pitch = 0.12;
+  net?.move(player.pos.x, player.pos.z); net?.update();
+  await fade(false); huwonBusy = false;
+  toast('🌳 후원(後苑) · 이 정원은 AI 월드모델이 문장 하나로 만든 공간이에요', 5000);
+  hint('연못가를 천천히 걸어 보세요 · 시작한 곳으로 돌아오면 성균관으로 돌아갈 수 있어요', 8000);
+}
+async function leaveHuwon() {
+  if (huwonBusy || !inHuwon) return; huwonBusy = true;
+  await fade(true);
+  setHuwonView(false); applyTheme(theme, { silent: true });
+  player.pos.set(HUWON_GATE.x, 0, HUWON_GATE.z + 1.6); player.yaw = 0; player.facing = 0; player.dist = 6.5; player.pitch = 0.32;
+  net?.move(player.pos.x, player.pos.z); net?.update();
+  await fade(false); huwonBusy = false;
 }
 $('action').onclick = doAction;
 addEventListener('keydown', (e) => { if (!entered || ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return; if (e.code === 'KeyE' || e.code === 'Space') { doAction(); e.preventDefault(); } });
@@ -672,6 +712,8 @@ function frame() {
   tickSparks(rdt);
   world.setLit(litCount());
   world.update(rdt, now, camera.position, camera);
+  if (inHuwon) { scene.fog.near = 1e4; scene.fog.far = 2e4; bloom.strength = 0.12; }
+  avatars.forEach((a) => { a.group.visible = inHuwon === a.group.position.z < -300; });
   world.tickBell(rdt);
   tickAmbience(rdt);
   if (themeUntil && Date.now() > themeUntil && !theme.real) { themeUntil = 0; applyTheme(realTheme()); toast('풍경이 지금 실제 계절·시각으로 돌아왔어요'); }
@@ -682,4 +724,4 @@ tickBell();
 frame();
 
 // 디버그·테스트용
-window.__sgk = { openTea, pourTea, leaveTea, openNap, startNap, wake, openLibrary, BEDS, me, world, theme: () => theme, applyTheme, finishIncense, startIncense, sit: (i) => sit(SEATS[i]), stand, setFocus, player: () => player, bots: () => bots, requestTheme, litCount, drawJournal, ask, SEASONS };
+window.__sgk = { camera, scene, enterHuwon, leaveHuwon, inHuwon: () => inHuwon, openTea, pourTea, leaveTea, openNap, startNap, wake, openLibrary, BEDS, me, world, theme: () => theme, applyTheme, finishIncense, startIncense, sit: (i) => sit(SEATS[i]), stand, setFocus, player: () => player, bots: () => bots, requestTheme, litCount, drawJournal, ask, SEASONS };

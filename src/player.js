@@ -128,9 +128,12 @@ export class Player {
     const cam = target.clone().add(off);
     cam.y = Math.max(cam.y, heightAt(cam.x, cam.z) + 0.4);
     // 명륜당 안에서는 뒷벽·지붕을 뚫지 않게
-    if (Math.abs(cam.x) < 11 && cam.z < -9) { cam.z = Math.max(cam.z, -17.3); cam.y = Math.min(cam.y, FLOOR_Y + 2.9); }
-    cam.z = Math.min(cam.z, 15.2); cam.x = THREE.MathUtils.clamp(cam.x, -18.6, 18.6);
-    camera.position.lerp(cam, Math.min(1, dt * 7));
+    if (target.z > -300) { // 성균관 안 (후원은 멀리 떨어진 좌표)
+      if (Math.abs(cam.x) < 11 && cam.z < -9) { cam.z = Math.max(cam.z, -17.3); cam.y = Math.min(cam.y, FLOOR_Y + 2.9); }
+      cam.z = Math.min(cam.z, 15.2); cam.x = THREE.MathUtils.clamp(cam.x, -18.6, 18.6);
+    }
+    if (camera.position.distanceTo(cam) > 40) camera.position.copy(cam); // 순간이동 직후
+    else camera.position.lerp(cam, Math.min(1, dt * 7));
     camera.lookAt(target);
   }
 }

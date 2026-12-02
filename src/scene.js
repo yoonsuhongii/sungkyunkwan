@@ -1,6 +1,7 @@
 // 온라인 성균관 — 공간(월드) 빌더
 // 명륜당(공부 마루) · 은행나무 마당 · 동재/서재 · 담장과 정문 · 종각 · 등불 줄 · 계절/시간/날씨
 import * as THREE from 'three';
+import { inHuwonArea, huwonWalkable, HUWON_GATE } from './huwon.js';
 import { buildFx } from './fx.js';
 
 // ---------------- 배치 상수 ----------------
@@ -43,11 +44,13 @@ export const BREAK_SPOTS = [[9.6, 11.6], [9.8, 13.4], [-9.6, 12.4], [-5.2, -1.4]
 
 const inBox = (x, z, b) => Math.abs(x) < b.x && z > b.z0 && z < b.z1;
 export function heightAt(x, z) {
+  if (inHuwonArea(z)) return 0;
   if (inBox(x, z, PLAT)) return FLOOR_Y;
   if (z >= STAIR_Z.z0 && z <= STAIR_Z.z1 && STAIRS.some((s) => x > s.x0 && x < s.x1)) return FLOOR_Y * (1 - (z - PLAT.z1) / (STAIR_Z.z1 - PLAT.z1));
   return 0;
 }
 export function walkable(x, z) {
+  if (inHuwonArea(z)) return huwonWalkable(x, z);
   if (Math.abs(x) > BOUNDS.x || z < BOUNDS.z0 || z > BOUNDS.z1) return false;
   if (inBox(x, z, INNER)) return true;
   if (z >= STAIR_Z.z0 && z <= STAIR_Z.z1 && STAIRS.some((s) => x > s.x0 + 0.15 && x < s.x1 - 0.15)) return true;
@@ -500,6 +503,19 @@ export function buildWorld(scene, { high = true } = {}) {
     // 태극 문양 대신 단순한 원 장식
     const sign = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.5, 0.06), new THREE.MeshStandardMaterial({ map: canvasTex(384, 110, (gg, w, h) => { gg.fillStyle = '#2a201a'; gg.fillRect(0, 0, w, h); gg.fillStyle = '#f0d58a'; gg.font = '700 64px "Noto Serif KR",serif'; gg.textAlign = 'center'; gg.textBaseline = 'middle'; gg.fillText('成 均 館', w / 2, h / 2 + 4); }), roughness: 0.6 }));
     sign.position.set(0, 2.75, 0.2); g.add(sign);
+  }
+
+  { // 후원으로 가는 협문 (명륜당 뒤 서쪽) — 들어가면 AI 월드모델이 만든 정원
+    const g = new THREE.Group(); g.position.set(HUWON_GATE.x, 0, -19.95); scene.add(g);
+    [-1.1, 1.1].forEach((x) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.5, 12), m.pillar); p.position.set(x, 1.25, 0); p.castShadow = true; g.add(p); COLLIDERS.push({ x: HUWON_GATE.x + x, z: -19.7, r: 0.25 }); });
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.22, 0.24), m.beam); lintel.position.y = 2.5; g.add(lintel);
+    const roof = makeRoof({ w: 1.5, d: 0.7, wr: 0.9, eave: 2.6, h: 0.75, lift: 0.25, seg: [16, 8] }); g.add(roof);
+    // 문 안쪽: 은은하게 빛나는 가을빛 (저 너머가 다른 세계라는 느낌)
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.3), new THREE.MeshBasicMaterial({ map: canvasTex(64, 128, (gg, w, h) => { const gr = gg.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#fff4d6'); gr.addColorStop(0.55, '#f2c46b'); gr.addColorStop(1, '#c98a3a'); gg.fillStyle = gr; gg.fillRect(0, 0, w, h); }), toneMapped: false }));
+    glow.position.set(0, 1.15, -0.27); g.add(glow);
+    [-1, 1].forEach((sd) => { const door = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.2, 0.06), new THREE.MeshStandardMaterial({ color: '#9c2f24', roughness: 0.7 })); door.position.set(sd * 1.0, 1.15, 0.35); door.rotation.y = sd * -1.35; g.add(door); });
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.42, 0.06), new THREE.MeshStandardMaterial({ map: canvasTex(320, 96, (gg, w, h) => { gg.fillStyle = '#2a201a'; gg.fillRect(0, 0, w, h); gg.fillStyle = '#f0d58a'; gg.textAlign = 'center'; gg.textBaseline = 'middle'; gg.font = '700 52px "Noto Serif KR",serif'; gg.fillText('後 苑', w / 2 - 50, h / 2 + 3); gg.font = '600 22px sans-serif'; gg.fillText('AI 정원', w / 2 + 88, h / 2 + 3); }), roughness: 0.6 }));
+    sign.position.set(0, 2.15, 0.16); g.add(sign);
   }
 
   // ===== 종각 =====

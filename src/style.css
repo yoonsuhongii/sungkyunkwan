@@ -158,3 +158,8 @@ body.focusing #topright:hover, body.focusing #hud:hover * { opacity: 1; }
 .av-row .swatches button { width: 30px; height: 30px; }
 .modal.wide { width: min(760px, 100%); }
 @media (max-width: 640px) { .avatar { grid-template-columns: 1fr; } .av-preview { height: 220px; } }
+
+/* 후원으로 이동할 때 화면 전환 */
+.fade { position: fixed; inset: 0; background: #0c0a08; opacity: 0; pointer-events: none; transition: opacity 0.42s; z-index: 25; }
+.fade.on { opacity: 1; pointer-events: auto; }
+body.huwon #bell-pill, body.huwon #lantern-pill { opacity: 0.6; }
